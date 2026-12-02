@@ -1,18 +1,38 @@
-import type { ReactNode } from 'react';
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import Navbar from './Navbar';
+import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import Navbar from './Navbar';
 
-export default function AppLayout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+export default function AppLayout() {
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      style={{
+        display: 'flex',
+        minHeight: '100vh',
+      }}
+    >
       <Sidebar />
-      <div className="app-main">
+
+      <div
+        className="app-main"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minWidth: 0,
+        }}
+      >
         <Navbar />
-        <main className="page-content">{children}</main>
+
+        <main
+          className="main-content"
+          style={{
+            flex: 1,
+            backgroundColor: '#F8FAFC',
+          }}
+        >
+          <Outlet />
+        </main>
       </div>
     </div>
   );
