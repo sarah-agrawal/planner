@@ -32,8 +32,16 @@ function sameActivity(a: PlanningData['activities'][number], b: PlanningData['ac
 
 export default function TripPlanner({ page }: { page: PlannerPage }) {
   const { tripId } = useParams();
-  const { findTrip } = useTrips();
+  const { findTrip, refresh } = useTrips();
+  const [ready, setReady] = useState(false);
+  // Pages 1-4 save trips and preferences straight to Supabase, so reload the shared trip list first.
+  useEffect(() => {
+    let active = true;
+    void refresh().catch(() => undefined).finally(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, [refresh, tripId]);
   const trip = findTrip(tripId);
+  if (!trip && !ready) return <section className="page-wrap empty-state" role="status">Loading trip…</section>;
   if (!trip) return <section className="page-wrap empty-state"><h1>Trip not found</h1><Link to="/dashboard">Dashboard</Link></section>;
   return <Planner key={trip.id} trip={trip} page={page} />;
 }
