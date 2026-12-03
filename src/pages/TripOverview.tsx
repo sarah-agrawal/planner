@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Circle,
   ClipboardList,
-  Copy,
   MapPin,
   SlidersHorizontal,
   UserRound,
@@ -11,10 +10,17 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+} from 'react';
+import {
+  Link,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { formatDateRange } from '../data/mockData';
 
 type Trip = {
   id: string;
@@ -24,6 +30,7 @@ type Trip = {
   end_date: string | null;
   description: string | null;
   created_by: string;
+  selected_itinerary_id: string | null;
 };
 
 type MemberRow = {
@@ -53,21 +60,73 @@ const memberColors = [
   '#EC4899',
 ];
 
+function formatDate(date: string | null) {
+  if (!date) return '';
+
+  const parsed = new Date(`${date}T12:00:00`);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return date;
+  }
+
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function formatDateRange(
+  start: string | null,
+  end: string | null
+) {
+  if (start && end) {
+    return `${formatDate(start)} – ${formatDate(end)}`;
+  }
+
+  if (start) return `Starts ${formatDate(start)}`;
+  if (end) return `Ends ${formatDate(end)}`;
+
+  return 'Dates not finalized';
+}
+
+function getErrorMessage(error: unknown): string {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'message' in error
+  ) {
+    return String(error.message);
+  }
+
+  return 'Something went wrong.';
+}
+
 export default function TripOverview() {
   const { tripId } = useParams<{ tripId: string }>();
+  const navigate = useNavigate();
 
   const [trip, setTrip] = useState<Trip | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+
   const [submitted, setSubmitted] = useState(0);
   const [budget, setBudget] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [accountId, setAccountId] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [inviteMessage, setInviteMessage] = useState('');
+  const [inviteError, setInviteError] = useState('');
+
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
 
     async function loadTrip() {
       setLoading(true);
@@ -87,14 +146,16 @@ export default function TripOverview() {
         if (authError) throw authError;
 
         if (!user) {
-          throw new Error('Please sign in to view this trip.');
+          throw new Error(
+            'Please sign in to view this trip.'
+          );
         }
 
         const { data: tripData, error: tripError } =
           await supabase
             .from('trips')
             .select(
-              'id, name, destination, start_date, end_date, description, created_by'
+              'id, name, destination, start_date, end_date, description, created_by, selected_itinerary_id'
             )
             .eq('id', tripId)
             .maybeSingle();
@@ -103,7 +164,7 @@ export default function TripOverview() {
 
         if (!tripData) {
           throw new Error(
-            'Trip not found or you do not have permission to view it.'
+            'Trip not found or access denied.'
           );
         }
 
@@ -117,11 +178,16 @@ export default function TripOverview() {
 
             supabase
               .from('trip_preferences')
-              .select('user_id, min_budget, max_budget')
+              .select(
+                'user_id, min_budget, max_budget'
+              )
               .eq('trip_id', tripId),
           ]);
 
-        if (memberResult.error) throw memberResult.error;
+        if (memberResult.error) {
+          throw memberResult.error;
+        }
+
         if (preferenceResult.error) {
           throw preferenceResult.error;
         }
@@ -147,7 +213,7 @@ export default function TripOverview() {
 
           if (profileError) {
             console.warn(
-              'Unable to load member profiles:',
+              'Unable to load profiles:',
               profileError
             );
           } else {
@@ -179,7 +245,7 @@ export default function TripOverview() {
             role:
               member.role === 'organizer'
                 ? 'Organizer'
-                : 'Joined',
+                : 'Member',
             color:
               memberColors[index % memberColors.length],
           }));
@@ -205,27 +271,20 @@ export default function TripOverview() {
             `–$${Number(ownPreferences.max_budget).toLocaleString()}`;
         }
 
-        if (cancelled) return;
+        if (!active) return;
 
         setTrip(tripData as Trip);
+        setUserId(user.id);
         setMembers(formattedMembers);
         setSubmitted(submittedCount);
         setBudget(budgetLabel);
       } catch (err) {
-        if (cancelled) return;
+        if (!active) return;
 
         console.error('Failed to load trip:', err);
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : String(
-                (err as { message?: string })?.message ??
-                'Unable to load trip.'
-              )
-        );
+        setError(getErrorMessage(err));
       } finally {
-        if (!cancelled) {
+        if (active) {
           setLoading(false);
         }
       }
@@ -234,15 +293,87 @@ export default function TripOverview() {
     void loadTrip();
 
     return () => {
-      cancelled = true;
+      active = false;
     };
   }, [tripId]);
+
+  const isOwner =
+    Boolean(trip && userId && trip.created_by === userId);
+
+  async function sendInvite(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!trip || !isOwner || inviting) return;
+
+    const targetUserId = accountId.trim();
+
+    setInviting(true);
+    setInviteError('');
+    setInviteMessage('');
+
+    try {
+      const { error: inviteDbError } = await supabase
+        .from('trip_members')
+        .insert({
+          trip_id: trip.id,
+          user_id: targetUserId,
+          role: 'member',
+          status: 'invited',
+        });
+
+      if (inviteDbError) throw inviteDbError;
+
+      setInviteMessage('Invitation sent successfully!');
+      setAccountId('');
+    } catch (err) {
+      console.error('Invitation error:', err);
+      setInviteError(getErrorMessage(err));
+    } finally {
+      setInviting(false);
+    }
+  }
+
+  async function deleteTrip() {
+    if (!trip || !isOwner || deleting) return;
+
+    if (
+      !window.confirm(
+        `Permanently delete "${trip.name}" and all its trip data?`
+      )
+    ) {
+      return;
+    }
+
+    setDeleting(true);
+    setDeleteError('');
+
+    try {
+      const { error: deleteDbError } = await supabase
+        .from('trips')
+        .delete()
+        .eq('id', trip.id)
+        .eq('created_by', userId!)
+        .select('id')
+        .single();
+
+      if (deleteDbError) throw deleteDbError;
+
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      console.error('Delete trip error:', err);
+      setDeleteError(getErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   if (loading) {
     return (
       <section className="page-wrap empty-state">
-        <h1>Loading trip...</h1>
-        <p>Retrieving your trip from Supabase.</p>
+        <h1>Loading Trip...</h1>
+        <p>Retrieving trip details from Supabase.</p>
       </section>
     );
   }
@@ -250,9 +381,15 @@ export default function TripOverview() {
   if (error || !trip) {
     return (
       <section className="page-wrap empty-state">
-        <h1>Unable to load trip</h1>
-        <p role="alert">{error || 'Trip not found.'}</p>
-        <Link className="btn btn-primary" to="/dashboard">
+        <h1>Unable to Load Trip</h1>
+        <p role="alert">
+          {error || 'Trip not found.'}
+        </p>
+
+        <Link
+          className="btn btn-primary"
+          to="/dashboard"
+        >
           Dashboard
         </Link>
       </section>
@@ -260,33 +397,25 @@ export default function TripOverview() {
   }
 
   const count = members.length;
+
   const pct =
     count > 0
-      ? Math.min(100, Math.round((submitted / count) * 100))
+      ? Math.min(
+          100,
+          Math.round((submitted / count) * 100)
+        )
       : 0;
 
   const dateRange = formatDateRange(
-    trip.start_date ?? '',
-    trip.end_date ?? ''
+    trip.start_date,
+    trip.end_date
   );
 
   const preferencesComplete =
     count > 0 && submitted >= count;
 
-  const inviteLink =
-    `${window.location.origin}/trips/${trip.id}`;
-
-  async function copyInvite() {
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
-    <div className="page-wrap">
+    <div className="page-wrap trip-overview-page">
       <div className="eyebrow">
         My Trips / {trip.name}
       </div>
@@ -294,13 +423,15 @@ export default function TripOverview() {
       <header className="page-heading">
         <h1>Trip Overview</h1>
         <p>
-          Manage your group trip and keep everyone on
-          the same page.
+          Manage your group trip and keep everyone
+          on the same page.
         </p>
       </header>
 
       <section className="trip-banner">
-        <span className="status-pill">Planning</span>
+        <span className="status-pill">
+          Planning
+        </span>
 
         <h2>{trip.name}</h2>
 
@@ -315,14 +446,16 @@ export default function TripOverview() {
         </p>
 
         <div className="banner-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setInviteOpen(true)}
-          >
-            <UserRoundPlus size={18} />
-            Invite Friends
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setInviteOpen(true)}
+            >
+              <UserRoundPlus size={18} />
+              Invite Friends
+            </button>
+          )}
 
           <Link
             className="btn btn-primary"
@@ -340,13 +473,17 @@ export default function TripOverview() {
             <h2>Group Members</h2>
 
             <span className="muted small">
-              {count} {count === 1 ? 'member' : 'members'}
+              {count}{' '}
+              {count === 1 ? 'member' : 'members'}
             </span>
           </div>
 
           <div className="member-grid">
             {members.map((member) => (
-              <div className="member" key={member.id}>
+              <div
+                className="member"
+                key={member.id}
+              >
                 <span
                   className="member-icon"
                   style={{ color: member.color }}
@@ -384,7 +521,7 @@ export default function TripOverview() {
             </p>
 
             <p>
-              Your budget: {budget ?? 'Not finalized'}
+              Budget: {budget ?? 'Not finalized'}
             </p>
           </div>
         </section>
@@ -404,7 +541,7 @@ export default function TripOverview() {
             aria-label="Preferences submitted"
             aria-valuenow={submitted}
             aria-valuemin={0}
-            aria-valuemax={count}
+            aria-valuemax={Math.max(1, count)}
           >
             <div
               className="progress-fill"
@@ -437,8 +574,12 @@ export default function TripOverview() {
             </div>
 
             <div>
-              <Circle size={17} />
-              Dates finalized
+              {trip.selected_itinerary_id ? (
+                <CheckCircle2 size={17} />
+              ) : (
+                <Circle size={17} />
+              )}
+              Itinerary selected
             </div>
           </div>
         </section>
@@ -473,13 +614,37 @@ export default function TripOverview() {
           </div>
 
           <Link
-            to={`/trips/${trip.id}/preferences`}
+            to={`/trips/${trip.id}/plan`}
             className="btn btn-primary next-cta"
           >
             Continue Planning
           </Link>
         </section>
       </div>
+
+      {isOwner && (
+        <div className="trip-delete">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={deleting}
+            onClick={() => void deleteTrip()}
+          >
+            {deleting
+              ? 'Deleting...'
+              : 'Delete Trip'}
+          </button>
+
+          {deleteError && (
+            <p
+              className="form-error"
+              role="alert"
+            >
+              {deleteError}
+            </p>
+          )}
+        </div>
+      )}
 
       {inviteOpen && (
         <div
@@ -488,10 +653,10 @@ export default function TripOverview() {
           onClick={() => setInviteOpen(false)}
         >
           <div
+            className="modal card"
             role="dialog"
             aria-modal="true"
             aria-labelledby="invite-title"
-            className="modal card"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -503,26 +668,57 @@ export default function TripOverview() {
               <X size={20} />
             </button>
 
-            <h2 id="invite-title">Invite Friends</h2>
+            <h2 id="invite-title">
+              Invite Friends
+            </h2>
 
             <p className="muted">
-              This is a trip preview link. Your friend
-              must be added as a trip member before
-              they can access the trip.
+              Ask your friend to copy their account ID
+              from the Invitations page.
             </p>
 
-            <div className="copy-preview">
-              {inviteLink}
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={copyInvite}
+            <form
+              className="form-stack"
+              onSubmit={sendInvite}
             >
-              <Copy size={16} />
-              {copied ? 'Copied!' : 'Copy Preview Link'}
-            </button>
+              <label className="field">
+                <span>Account ID</span>
+
+                <input
+                  value={accountId}
+                  onChange={(e) =>
+                    setAccountId(e.target.value)
+                  }
+                  placeholder="Enter your friend's account ID"
+                  required
+                />
+              </label>
+
+              {inviteError && (
+                <p
+                  className="form-error"
+                  role="alert"
+                >
+                  {inviteError}
+                </p>
+              )}
+
+              {inviteMessage && (
+                <p role="status">
+                  {inviteMessage}
+                </p>
+              )}
+
+              <button
+                className="btn btn-primary"
+                type="submit"
+                disabled={inviting}
+              >
+                {inviting
+                  ? 'Sending...'
+                  : 'Send Invitation'}
+              </button>
+            </form>
           </div>
         </div>
       )}

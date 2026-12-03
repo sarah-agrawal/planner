@@ -21,7 +21,9 @@ export default function CreateTrip() {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
     if (isSubmitting) return;
@@ -50,42 +52,25 @@ export default function CreateTrip() {
       });
 
       navigate(`/trips/${trip.id}`);
-    
-} catch (err) {
-  console.error('Supabase Create Trip Error:', err);
+    } catch (err) {
+      console.error('Supabase Create Trip Error:', err);
 
-  const dbError = err as {
-    message?: string;
-    code?: string;
-    details?: string;
-    hint?: string;
-  };
+      const dbError = err as {
+        message?: string;
+        code?: string;
+      };
 
-  const errorMessage =
-    dbError?.message || 'Failed to create trip.';
+      const errorMessage =
+        dbError?.message || 'Failed to create trip.';
 
-  const errorCode = dbError?.code
-    ? ` (Code: ${dbError.code})`
-    : '';
+      const errorCode = dbError?.code
+        ? ` (Code: ${dbError.code})`
+        : '';
 
-  setError(`${errorMessage}${errorCode}`);
-}
- finally {
+      setError(`${errorMessage}${errorCode}`);
+    } finally {
       setIsSubmitting(false);
     }
-
-const trip = await createTrip({
-  name: name.trim(),
-  destination: destination.trim(),
-  startDate: startDate || null,
-  endDate: endDate || null,
-  description: description.trim(),
-});
-
-console.log('Saved Supabase trip ID:', trip.id);
-
-navigate(`/trips/${trip.id}`);
-
   }
 
   return (
@@ -101,11 +86,15 @@ navigate(`/trips/${trip.id}`);
           onSubmit={handleSubmit}
         >
           <h2>Trip Details</h2>
-          <p className="muted">Tell us where you're headed.</p>
+          <p className="muted">
+            Tell us where you're headed.
+          </p>
 
           <div className="form-stack">
             <label className="field">
-              <span>Trip Name <b>*</b></span>
+              <span>
+                Trip Name <b>*</b>
+              </span>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -115,13 +104,17 @@ navigate(`/trips/${trip.id}`);
             </label>
 
             <label className="field">
-              <span>Destination <b>*</b></span>
+              <span>
+                Destination <b>*</b>
+              </span>
               <span className="input-icon">
                 <MapPin size={18} />
                 <input
                   value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  placeholder="Search for a destination"
+                  onChange={(e) =>
+                    setDestination(e.target.value)
+                  }
+                  placeholder="e.g. Tokyo, Japan"
                   required
                 />
               </span>
@@ -136,7 +129,9 @@ navigate(`/trips/${trip.id}`);
                     type="date"
                     aria-label="Start Date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) =>
+                      setStartDate(e.target.value)
+                    }
                   />
                   <CalendarDays size={18} />
                 </label>
@@ -146,7 +141,9 @@ navigate(`/trips/${trip.id}`);
                     type="date"
                     aria-label="End Date"
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={(e) =>
+                      setEndDate(e.target.value)
+                    }
                   />
                   <CalendarDays size={18} />
                 </label>
@@ -161,7 +158,9 @@ navigate(`/trips/${trip.id}`);
               <span>Trip Description (Optional)</span>
               <textarea
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) =>
+                  setDescription(e.target.value)
+                }
                 placeholder="Describe your trip..."
                 rows={4}
               />
@@ -188,7 +187,9 @@ navigate(`/trips/${trip.id}`);
               disabled={isSubmitting}
             >
               <Plus size={17} />
-              {isSubmitting ? 'Creating Trip...' : 'Create Trip'}
+              {isSubmitting
+                ? 'Creating Trip...'
+                : 'Create Trip'}
             </button>
           </div>
         </form>
@@ -201,8 +202,8 @@ navigate(`/trips/${trip.id}`);
             </h2>
 
             <p className="muted">
-              Once your trip is created, you'll receive
-              a shareable invitation link.
+              Invite friends from Trip Overview
+              after creating your trip.
             </p>
 
             <div className="disabled-field">

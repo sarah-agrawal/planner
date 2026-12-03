@@ -1,13 +1,14 @@
 import {
   ArrowRight,
   CalendarDays,
+  Clock3,
+  Luggage,
   MapPin,
   Plus,
   UsersRound,
-  Clock3,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 type Trip = {
@@ -63,6 +64,8 @@ function formatDateRange(
 }
 
 export default function Dashboard() {
+  const [searchParams] = useSearchParams();
+
   const [trips, setTrips] = useState<Trip[]>([]);
   const [memberCounts, setMemberCounts] =
     useState<Record<string, number>>({});
@@ -91,6 +94,7 @@ export default function Dashboard() {
         }
 
         if (!active) return;
+
         setUserId(user.id);
 
         const { data: tripData, error: tripError } =
@@ -177,6 +181,7 @@ export default function Dashboard() {
   }, []);
 
   const today = new Date();
+
   const todayString = [
     today.getFullYear(),
     String(today.getMonth() + 1).padStart(2, '0'),
@@ -196,6 +201,17 @@ export default function Dashboard() {
     .filter((trip) => trip.created_by === userId)
     .slice(0, 3);
 
+  // Search filtering from teammate's Dashboard.
+  const searchQuery = (
+    searchParams.get('q') ?? ''
+  ).trim().toLowerCase();
+
+  const filteredTrips = trips.filter((trip) =>
+    `${trip.name} ${trip.destination}`
+      .toLowerCase()
+      .includes(searchQuery)
+  );
+
   return (
     <div className="planner-dashboard">
       <header className="pd-heading">
@@ -214,21 +230,27 @@ export default function Dashboard() {
         <div className="pd-stat-card">
           <span>Upcoming Trips</span>
           <strong>
-            {loading ? '...' : String(upcomingTrips.length).padStart(2, '0')}
+            {loading
+              ? '...'
+              : String(upcomingTrips.length).padStart(2, '0')}
           </strong>
         </div>
 
         <div className="pd-stat-card">
           <span>Trips with Friends</span>
           <strong>
-            {loading ? '...' : String(tripsWithFriends.length).padStart(2, '0')}
+            {loading
+              ? '...'
+              : String(tripsWithFriends.length).padStart(2, '0')}
           </strong>
         </div>
 
         <div className="pd-stat-card">
           <span>Pending Invites</span>
           <strong>
-            {loading ? '...' : String(pendingInvites).padStart(2, '0')}
+            {loading
+              ? '...'
+              : String(pendingInvites).padStart(2, '0')}
           </strong>
         </div>
       </section>
@@ -243,28 +265,57 @@ export default function Dashboard() {
         </div>
 
         {loading ? (
-          <div className="pd-empty">Loading your trips...</div>
-        ) : trips.length === 0 ? (
+          <div className="pd-empty">
+            Loading your trips...
+          </div>
+        ) : filteredTrips.length === 0 ? (
           <div className="pd-empty">
             <MapPin size={36} />
-            <h3>No trips yet</h3>
-            <p>Create your first trip to start planning.</p>
 
-            <Link to="/trips/new" className="pd-action-button">
-              <Plus size={17} />
-              Create Trip
-            </Link>
+            <h3>
+              {searchQuery
+                ? 'No matching trips'
+                : 'No trips yet'}
+            </h3>
+
+            <p>
+              {searchQuery
+                ? 'Try searching for another trip or destination.'
+                : 'Create your first trip to start planning.'}
+            </p>
+
+            {searchQuery ? (
+              <Link
+                to="/dashboard"
+                className="pd-action-secondary"
+              >
+                Clear Search
+              </Link>
+            ) : (
+              <Link
+                to="/trips/new"
+                className="pd-action-button"
+              >
+                <Plus size={17} />
+                Create Trip
+              </Link>
+            )}
           </div>
         ) : (
           <div className="pd-trip-grid">
-            {trips.map((trip, index) => {
-              const count = memberCounts[trip.id] ?? 0;
+            {filteredTrips.map((trip, index) => {
+              const count =
+                memberCounts[trip.id] ?? 0;
+
               const city =
                 trip.destination.split(',')[0].trim() ||
                 trip.destination;
 
               return (
-                <article className="pd-trip-card" key={trip.id}>
+                <article
+                  className="pd-trip-card"
+                  key={trip.id}
+                >
                   <div
                     className="pd-trip-cover"
                     style={{
@@ -278,6 +329,7 @@ export default function Dashboard() {
                   <div className="pd-trip-body">
                     <div className="pd-trip-title-row">
                       <h3>{city}</h3>
+
                       <span className="pd-status">
                         Planning
                       </span>
@@ -298,7 +350,8 @@ export default function Dashboard() {
                     <div className="pd-trip-footer">
                       <span>
                         <UsersRound size={16} />
-                        {count} {count === 1 ? 'member' : 'members'}
+                        {count}{' '}
+                        {count === 1 ? 'member' : 'members'}
                       </span>
 
                       <Link to={`/trips/${trip.id}`}>
@@ -326,7 +379,10 @@ export default function Dashboard() {
           ) : (
             <div className="pd-activity-list">
               {recentTrips.map((trip) => (
-                <div className="pd-activity" key={trip.id}>
+                <div
+                  className="pd-activity"
+                  key={trip.id}
+                >
                   <div className="pd-activity-icon">
                     <Clock3 size={18} />
                   </div>
@@ -356,6 +412,15 @@ export default function Dashboard() {
             >
               <Plus size={18} />
               Create New Trip
+            </Link>
+
+            <Link
+              to="/invitations"
+              className="pd-action-secondary"
+            >
+              <Luggage size={18} />
+              Invitations
+              <ArrowRight size={16} />
             </Link>
 
             {trips.length > 0 && (
@@ -650,6 +715,7 @@ export default function Dashboard() {
           .pd-trip-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
+
           .pd-bottom-grid {
             grid-template-columns: 1fr;
           }
@@ -659,9 +725,11 @@ export default function Dashboard() {
           .planner-dashboard {
             padding: 20px 14px;
           }
+
           .pd-stats {
             grid-template-columns: 1fr;
           }
+
           .pd-trip-grid {
             grid-template-columns: 1fr;
           }
