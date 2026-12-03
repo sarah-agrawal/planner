@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import AppLayout from './components/AppLayout';
-import Auth from './pages/Auth';
 import ResetPassword from './pages/ResetPassword';
 
 import Dashboard from './pages/Dashboard';
@@ -15,7 +14,8 @@ import TripPlanner from './pages/TripPlanner';
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Auth />} />
+      {/* Signed-out users see Auth from AuthGate, so /login only needs to send signed-in users onward. */}
+      <Route path="/login" element={<Navigate to="/dashboard" replace />} />
       <Route
         path="/reset-password"
         element={<ResetPassword />}

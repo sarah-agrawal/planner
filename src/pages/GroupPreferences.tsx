@@ -505,7 +505,7 @@ export default function GroupPreferences() {
     return (
       <div className="page-wrap empty-state">
         <h1>Loading Preferences...</h1>
-        <p>Retrieving your trip from Supabase.</p>
+        <p>Retrieving trip details…</p>
       </div>
     );
   }

@@ -245,7 +245,6 @@ h1,h2,h3,p { margin: 0; }
   .preferences-actions .btn { flex: 1; }
 }
 
-.auth-page { max-width: 480px; margin: 8vh auto; padding: 20px; }
 .planner-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .planner-stop-list { margin: 0; padding-left: 20px; }
 
@@ -442,8 +441,6 @@ h1,h2,h3,p { margin: 0; }
 .option-summary p { margin-top: 3px; }
 .option-summary .btn { min-height: 38px; font-size: 13px; white-space: normal; }
 
-.auth-page .create-form { min-height: 0; }
-.auth-page .form-actions { flex-wrap: wrap; }
 .trip-delete { margin: 12px 0 0; }
 .dashboard-page .activity-list a { flex: 1; overflow-wrap: anywhere; }
 .dashboard-page .activity-list > div { flex-wrap: wrap; }
@@ -644,3 +641,26 @@ h1,h2,h3,p { margin: 0; }
   font-weight: 500;
   cursor: pointer;
 }
+/* Trip Overview and Group Preferences spacing */
+.trip-overview-page, .preferences-page { padding: 32px clamp(24px, 4vw, 48px) 56px; }
+.trip-overview-page .eyebrow, .preferences-page .eyebrow { margin-bottom: 10px; }
+.trip-overview-page .page-heading, .preferences-page .page-heading { margin-bottom: 32px; }
+.trip-overview-page .page-heading p, .preferences-page .page-heading p { margin-top: 8px; }
+.trip-banner { padding: 28px 32px; margin-bottom: 32px; }
+.trip-banner h2 { margin-bottom: 6px; }
+.trip-banner p { margin: 4px 0; }
+.banner-actions { margin-top: 20px; }
+.status-pill { top: 24px; right: 28px; }
+.overview-grid { column-gap: 28px; row-gap: 28px; }
+.overview-grid > .card { padding: 28px 32px; }
+.overview-grid h2 { margin-bottom: 16px; }
+.preferences-grid { gap: 28px; }
+.preferences-column { display: flex; flex-direction: column; gap: 28px; }
+.preferences-page .card { padding: 28px 32px; }
+.preferences-page .card h2 { margin-bottom: 14px; }
+.preferences-actions { margin-top: 32px; }
+.invitations-page { padding: 32px clamp(24px, 4vw, 48px) 56px; }
+.invitations-page .page-heading { margin-bottom: 32px; }
+.invitations-page .page-heading p { margin-top: 8px; }
+.invitations-page > .card { padding: 28px 32px; gap: 20px; }
+.invitations-page .card-title-row { gap: 16px; padding: 4px 0; }

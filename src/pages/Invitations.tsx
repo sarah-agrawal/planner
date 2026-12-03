@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTrips } from '../context/TripContext';
 import { errorMessage } from '../lib/supabase';
@@ -8,6 +8,11 @@ export default function Invitations() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [joined, setJoined] = useState('');
+
+  // Load invitations sent since sign-in.
+  useEffect(() => {
+    void refresh().catch((failure) => setError(errorMessage(failure)));
+  }, [refresh]);
 
   async function join(id: string) {
     setBusy(true);

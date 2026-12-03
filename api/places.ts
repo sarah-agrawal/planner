@@ -101,6 +101,11 @@ const categories = new Map([
   ['tourist attraction', 'tourism.sights,tourism.attraction'],
   ['parks and nature attraction', 'leisure.park,natural'],
   ['shopping market', 'commercial.marketplace,commercial.shopping_mall'],
+  // Interest names from the preferences page, which are also the suggested searches.
+  ['sightseeing', 'tourism.sights,tourism.attraction'],
+  ['food & dining', 'catering.restaurant,catering.cafe,catering.fast_food'],
+  ['nature', 'leisure.park,natural'],
+  ['shopping', 'commercial.marketplace,commercial.shopping_mall'],
 ]);
 
 const wikiRequest = {
@@ -220,15 +225,16 @@ export function placesHandler(geoapifyKey: string | undefined, supabaseUrl: stri
       const itinerary = params.get('itinerary') === '1';
       const categoryKey = query.toLowerCase().replace(/s$/, '');
       const category = categories.get(categoryKey);
+      // Always look up the trip's destination so every search stays inside it.
       let area: GeoapifyPlace | undefined;
-      if (category || itinerary) {
+      {
         const destination = await geoapify('/v1/geocode/search', {
           text: trip.destination, format: 'json', lang: 'en', limit: '1',
         });
         ({ results: [area] } = await destination.json() as { results: GeoapifyPlace[] });
         if (!area?.place_id) return respond(200, { places: [] });
       }
-      if (area?.result_type === 'country' && area.country_code) {
+      if ((category || itinerary) && area?.result_type === 'country' && area.country_code) {
         const city = await countryGuideCity(area.name || trip.destination);
         if (city) {
           const cityResponse = await geoapify('/v1/geocode/search', {
@@ -239,7 +245,8 @@ export function placesHandler(geoapifyKey: string | undefined, supabaseUrl: stri
         }
       }
       const guideKind = category?.startsWith('catering.') ? 'eat' :
-        categoryKey === 'tourist attraction' ? 'see' : categoryKey === 'shopping market' ? 'buy' : undefined;
+        ['tourist attraction', 'sightseeing'].includes(categoryKey) ? 'see' :
+        ['shopping market', 'shopping'].includes(categoryKey) ? 'buy' : undefined;
       const guideDestination = area?.name || area?.formatted?.split(',')[0] || trip.destination.split(',')[0];
       const guideRequest = guideKind && area
         ? localGuideListings(guideDestination.trim()).then((listings) => listings.filter(({ kind }) => kind === guideKind))

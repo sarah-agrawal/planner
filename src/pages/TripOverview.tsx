@@ -373,7 +373,7 @@ export default function TripOverview() {
     return (
       <section className="page-wrap empty-state">
         <h1>Loading Trip...</h1>
-        <p>Retrieving trip details from Supabase.</p>
+        <p>Retrieving trip details…</p>
       </section>
     );
   }
